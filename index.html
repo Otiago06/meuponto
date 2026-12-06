@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meu Banco de Horas</title>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--text:#172033;--muted:#687386;--line:#e4e8ef;--accent:#315efb;--green:#138a58;--red:#c34242;--shadow:0 8px 28px #1720330b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial}
+.wrap{max-width:1100px;margin:auto;padding:28px 18px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:26px;margin:0 0 4px}.sub{color:var(--muted);font-size:14px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+button,.filebtn{border:1px solid var(--line);background:white;color:var(--text);border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}button.danger{color:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}
+.card{padding:16px}.k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}.v{font-size:25px;font-weight:750;margin-top:5px;font-variant-numeric:tabular-nums}.hint{font-size:12px;color:var(--muted);margin-top:3px}
+.grid{display:grid;grid-template-columns:350px 1fr;gap:16px;align-items:start}.panel{padding:18px;margin-bottom:16px}h2{font-size:17px;margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}input,select{width:100%;padding:10px 11px;border:1px solid #d7dde7;border-radius:9px;background:white;color:var(--text);font:inherit}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.form-actions{display:flex;gap:8px;margin-top:15px}.form-actions button{flex:1}
+.note{font-size:12px;color:var(--muted);margin-top:10px}.monthbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px}.monthbar>div{min-width:155px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:650;font-size:11px;text-transform:uppercase}td.num{font-variant-numeric:tabular-nums}td.actions-cell{display:flex;gap:5px}td button{padding:5px 8px;font-size:12px}
+.pos{color:var(--green);font-weight:700}.neg{color:var(--red);font-weight:700}.neutral{color:var(--muted)}
+.tablewrap{overflow:auto}.empty{text-align:center;color:var(--muted);padding:28px 8px}
+.reportgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.mini{background:#f7f8fb;border-radius:10px;padding:12px}.mini span{display:block;color:var(--muted);font-size:12px}.mini strong{display:block;font-size:18px;margin-top:3px}
+footer{color:var(--muted);font-size:12px;margin-top:14px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.wrap{padding:18px 12px}.cards{gap:8px}.card{padding:12px}.v{font-size:21px}.panel{padding:14px}.reportgrid{grid-template-columns:1fr 1fr}}
+@media print{body{background:white}.wrap{max-width:none;padding:0}.actions,.entrypanel,.monthbar button,.actions-cell,footer{display:none!important}.panel,.card{box-shadow:none;break-inside:avoid}.grid{display:block}.cards{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+ <div><h1>Meu Banco de Horas</h1><div class="sub">Controle simples de ponto e saldo — dados salvos neste navegador.</div></div>
+ <div class="actions"><button id="exportJson">Exportar backup</button><label class="filebtn" style="margin:0">Importar backup<input id="importJson" type="file" accept="application/json" hidden></label><button onclick="window.print()">Imprimir relatório</button></div>
+</header>
+<section class="cards">
+ <div class="card"><div class="k">Saldo no mês</div><div class="v" id="monthBalance">00:00</div><div class="hint">Horas extras ou devedoras</div></div>
+ <div class="card"><div class="k">Saldo acumulado</div><div class="v" id="totalBalance">00:00</div><div class="hint">Desde o primeiro registro</div></div>
+ <div class="card"><div class="k">Horas trabalhadas</div><div class="v" id="monthWorked">00:00</div><div class="hint">No mês selecionado</div></div>
+ <div class="card"><div class="k">Horas previstas</div><div class="v" id="monthExpected">00:00</div><div class="hint">Dias com registro</div></div>
+</section>
+<div class="grid">
+ <div>
+  <section class="panel entrypanel">
+   <h2 id="formTitle">Registrar ponto</h2>
+   <form id="pointForm">
+    <label for="date">Data</label><input type="date" id="date" required>
+    <div id="weekdayFields">
+     <div class="fields">
+      <div><label for="in1">Entrada</label><input type="time" id="in1"></div>
+      <div><label for="out1">Saída almoço</label><input type="time" id="out1"></div>
+      <div><label for="in2">Volta almoço</label><input type="time" id="in2"></div>
+      <div><label for="out2">Saída</label><input type="time" id="out2"></div>
+     </div>
+    </div>
+    <div id="saturdayFields" hidden><div class="fields">
+      <div><label for="satIn">Entrada</label><input type="time" id="satIn"></div>
+      <div><label for="satOut">Saída</label><input type="time" id="satOut"></div>
+    </div></div>
+    <label for="obs">Observação (opcional)</label><input id="obs" maxlength="100" placeholder="Ex.: consulta, compensação...">
+    <div class="form-actions"><button class="primary" type="submit" id="saveBtn">Salvar ponto</button><button type="button" id="cancelEdit" hidden>Cancelar</button></div>
+    <div class="note">Seg–sex: 07:30–17:30, com 2h de almoço (8h previstas). Sábado: 08:00–12:00 (4h previstas). Domingo: sem jornada prevista.</div>
+   </form>
+  </section>
+  <section class="panel">
+   <h2>Resumo do período</h2>
+   <div class="monthbar"><div><label for="month">Mês do relatório</label><input type="month" id="month"></div></div>
+   <div class="reportgrid">
+    <div class="mini"><span>Dias registrados</span><strong id="daysCount">0</strong></div>
+    <div class="mini"><span>Saldo positivo</span><strong id="positive">00:00</strong></div>
+    <div class="mini"><span>Saldo negativo</span><strong id="negative">00:00</strong></div>
+   </div>
+   <p class="note">O cálculo considera somente dias cadastrados. Dias sem registro não geram débito automaticamente, evitando presumir faltas, feriados ou folgas.</p>
+  </section>
+ </div>
+ <section class="panel">
+  <h2>Registros de ponto</h2>
+  <div class="monthbar"><div><label for="filter">Exibir</label><select id="filter"><option value="month">Mês selecionado</option><option value="all">Todo o histórico</option></select></div></div>
+  <div class="tablewrap"><table><thead><tr><th>Data</th><th>Pontos</th><th>Trabalhado</th><th>Previsto</th><th>Saldo</th><th>Observação</th><th></th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty">Nenhum ponto registrado neste período.</div></div>
+ </section>
+</div>
+<footer>Seus dados ficam no armazenamento local deste navegador. Limpar os dados do navegador pode apagá-los; faça backups regularmente. O controle é auxiliar e não substitui o espelho oficial de ponto.</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='meuBancoDeHoras_v1';
+let records=JSON.parse(localStorage.getItem(KEY)||'[]'), editing=null;
+const pad=n=>String(n).padStart(2,'0');
+function mins(t){if(!t)return null;let [h,m]=t.split(':').map(Number);return h*60+m}
+function fmt(n){let sign=n<0?'-':'';n=Math.abs(Math.round(n));return sign+pad(Math.floor(n/60))+':'+pad(n%60)}
+function dateParts(s){let [y,m,d]=s.split('-').map(Number);return {y,m,d,day:new Date(y,m-1,d).getDay()}}
+function expected(date){let d=dateParts(date).day;return d===0?0:d===6?240:480}
+function calc(r){
+ let p=dateParts(r.date), work=0, punches=[];
+ if(p.day===6){let a=mins(r.satIn),b=mins(r.satOut);punches=[r.satIn,r.satOut];if(a!==null&&b!==null&&b>=a)work=b-a;}
+ else {punches=[r.in1,r.out1,r.in2,r.out2];let a=mins(r.in1),b=mins(r.out1),c=mins(r.in2),d=mins(r.out2);if(a!==null&&b!==null&&b>=a)work+=b-a;if(c!==null&&d!==null&&d>=c)work+=d-c;}
+ return {work,expected:expected(r.date),balance:work-expected(r.date),punches};
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(records))}
+function setDateDefaults(){let now=new Date();$('date').value=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')}
+function toggleFields(){let sat=dateParts($('date').value).day===6;$('weekdayFields').hidden=sat;$('saturdayFields').hidden=!sat}
+function resetForm(){editing=null;$('pointForm').reset();setDateDefaults();toggleFields();$('formTitle').textContent='Registrar ponto';$('saveBtn').textContent='Salvar ponto';$('cancelEdit').hidden=true}
+function render(){
+ let month=$('month').value, visible=records.filter(r=>$('filter').value==='all'||r.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
+ let monthRecords=records.filter(r=>r.date.startsWith(month));
+ let mWork=0,mExp=0,mBal=0,pos=0,neg=0;
+ monthRecords.forEach(r=>{let c=calc(r);mWork+=c.work;mExp+=c.expected;mBal+=c.balance;if(c.balance>0)pos+=c.balance;if(c.balance<0)neg+=Math.abs(c.balance)});
+ let total=records.reduce((s,r)=>s+calc(r).balance,0);
+ $('monthBalance').textContent=fmt(mBal);$('monthBalance').className='v '+(mBal>0?'pos':mBal<0?'neg':'');
+ $('totalBalance').textContent=fmt(total);$('totalBalance').className='v '+(total>0?'pos':total<0?'neg':'');
+ $('monthWorked').textContent=fmt(mWork);$('monthExpected').textContent=fmt(mExp);
+ $('daysCount').textContent=monthRecords.length;$('positive').textContent=fmt(pos);$('negative').textContent=fmt(neg);
+ $('rows').innerHTML='';
+ visible.forEach(r=>{
+  let c=calc(r),tr=document.createElement('tr'),d=dateParts(r.date),date=pad(d.d)+'/'+pad(d.m)+'/'+d.y;
+  let punches=c.punches.filter(Boolean).join(' / ')||'—';
+  tr.innerHTML=`<td>${date}</td><td class="num"></td><td class="num">${fmt(c.work)}</td><td class="num">${fmt(c.expected)}</td><td class="num ${c.balance>0?'pos':c.balance<0?'neg':'neutral'}">${fmt(c.balance)}</td><td></td><td class="actions-cell"><button data-edit="${r.date}">Editar</button><button class="danger" data-del="${r.date}">Excluir</button></td>`;
+  tr.children[1].textContent=punches;tr.children[5].textContent=r.obs||'—';$('rows').appendChild(tr);
+ });
+ $('empty').hidden=visible.length>0;
+}
+$('date').addEventListener('change',toggleFields);
+$('pointForm').addEventListener('submit',e=>{
+ e.preventDefault();let date=$('date').value;if(!date)return;
+ let sat=dateParts(date).day===6;
+ let r={date,obs:$('obs').value.trim()};
+ if(sat){r.satIn=$('satIn').value;r.satOut=$('satOut').value;if(!r.satIn||!r.satOut||mins(r.satOut)<mins(r.satIn)){alert('Informe entrada e saída válidas.');return}}
+ else {r.in1=$('in1').value;r.out1=$('out1').value;r.in2=$('in2').value;r.out2=$('out2').value;
+  if(!r.in1||!r.out1||!r.in2||!r.out2){alert('Preencha os quatro horários: entrada, saída para almoço, volta do almoço e saída final.');return}
+  if((r.out1&&!r.in2)||(!r.out1&&r.in2)){alert('Preencha os dois horários do intervalo de almoço ou deixe ambos vazios.');return}
+  let a=mins(r.in1),b=mins(r.out1),c=mins(r.in2),d=mins(r.out2);if(d<a||(b!==null&&b<a)||(c!==null&&b!==null&&c<b)||(b!==null&&d<b)){alert('Confira a ordem dos horários.');return}
+ }
+ if(editing&&editing!==date)records=records.filter(x=>x.date!==editing);
+ records=records.filter(x=>x.date!==date);records.push(r);save();resetForm();render();
+});
+$('rows').addEventListener('click',e=>{
+ let edit=e.target.dataset.edit,del=e.target.dataset.del;
+ if(edit){let r=records.find(x=>x.date===edit);if(!r)return;editing=edit;$('date').value=r.date;$('obs').value=r.obs||'';toggleFields();
+ ['in1','out1','in2','out2','satIn','satOut'].forEach(k=>$(k).value=r[k]||'');
+ $('formTitle').textContent='Editar registro';$('saveBtn').textContent='Atualizar ponto';$('cancelEdit').hidden=false;window.scrollTo({top:0,behavior:'smooth'});}
+ if(del&&confirm('Excluir o registro de '+del+'?')){records=records.filter(x=>x.date!==del);save();if(editing===del)resetForm();render()}
+});
+$('cancelEdit').onclick=resetForm;
+$('month').addEventListener('change',render);$('filter').addEventListener('change',render);
+$('exportJson').onclick=()=>{let blob=new Blob([JSON.stringify({app:'Meu Banco de Horas',version:1,records},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-banco-de-horas.json';a.click();URL.revokeObjectURL(a.href)};
+$('importJson').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());let arr=Array.isArray(data)?data:data.records;if(!Array.isArray(arr)||!arr.every(r=>r.date))throw Error();if(!confirm('Importar '+arr.length+' registros? Registros com a mesma data serão substituídos.'))return;records=records.filter(r=>!arr.some(x=>x.date===r.date)).concat(arr);save();render();alert('Backup importado.')}catch{alert('Arquivo de backup inválido.')}e.target.value=''};
+let now=new Date();$('month').value=now.getFullYear()+'-'+pad(now.getMonth()+1);setDateDefaults();toggleFields();render();
+</script>
+</body></html>
