@@ -30,7 +30,7 @@ footer{color:var(--muted);font-size:12px;margin-top:14px}
 <body>
 <div class="wrap">
 <header class="top">
- <div><h1>Meu Banco de Horas</h1><div class="sub">Controle simples de ponto e saldo — dados salvos neste navegador.</div></div>
+ <div><h1>Meu Banco de Horas</h1><div class="sub">Controle simples de ponto e saldo — jornada atualizada em 14/12/2026.</div></div>
  <div class="actions"><button id="exportJson">Exportar backup</button><label class="filebtn" style="margin:0">Importar backup<input id="importJson" type="file" accept="application/json" hidden></label><button onclick="window.print()">Imprimir relatório</button></div>
 </header>
 <section class="cards">
@@ -59,7 +59,7 @@ footer{color:var(--muted);font-size:12px;margin-top:14px}
     </div></div>
     <label for="obs">Observação (opcional)</label><input id="obs" maxlength="100" placeholder="Ex.: consulta, compensação...">
     <div class="form-actions"><button class="primary" type="submit" id="saveBtn">Salvar ponto</button><button type="button" id="cancelEdit" hidden>Cancelar</button></div>
-    <div class="note">Seg–sex: 07:30–17:30, com 2h de almoço (8h previstas). Sábado: 08:00–12:00 (4h previstas). Domingo: sem jornada prevista.</div>
+    <div class="note">Até 13/12/2026: seg–sex, 8h previstas; sábado, 4h. A partir de 14/12/2026: seg–sex, 07:30–11:00 e 12:36–17:30 (8h24 previstas); sábado e domingo sem jornada prevista.</div>
    </form>
   </section>
   <section class="panel">
@@ -89,16 +89,18 @@ const pad=n=>String(n).padStart(2,'0');
 function mins(t){if(!t)return null;let [h,m]=t.split(':').map(Number);return h*60+m}
 function fmt(n){let sign=n<0?'-':'';n=Math.abs(Math.round(n));return sign+pad(Math.floor(n/60))+':'+pad(n%60)}
 function dateParts(s){let [y,m,d]=s.split('-').map(Number);return {y,m,d,day:new Date(y,m-1,d).getDay()}}
-function expected(date){let d=dateParts(date).day;return d===0?0:d===6?240:480}
+const NEW_SCHEDULE_FROM='2026-12-14';
+function isNewSchedule(date){return date>=NEW_SCHEDULE_FROM}
+function expected(date){let d=dateParts(date).day;if(isNewSchedule(date))return d>=1&&d<=5?504:0;return d===0?0:d===6?240:480}
 function calc(r){
  let p=dateParts(r.date), work=0, punches=[];
- if(p.day===6){let a=mins(r.satIn),b=mins(r.satOut);punches=[r.satIn,r.satOut];if(a!==null&&b!==null&&b>=a)work=b-a;}
+ if(p.day===6&&!isNewSchedule(r.date)){let a=mins(r.satIn),b=mins(r.satOut);punches=[r.satIn,r.satOut];if(a!==null&&b!==null&&b>=a)work=b-a;}
  else {punches=[r.in1,r.out1,r.in2,r.out2];let a=mins(r.in1),b=mins(r.out1),c=mins(r.in2),d=mins(r.out2);if(a!==null&&b!==null&&b>=a)work+=b-a;if(c!==null&&d!==null&&d>=c)work+=d-c;}
  return {work,expected:expected(r.date),balance:work-expected(r.date),punches};
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(records))}
 function setDateDefaults(){let now=new Date();$('date').value=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')}
-function toggleFields(){let sat=dateParts($('date').value).day===6;$('weekdayFields').hidden=sat;$('saturdayFields').hidden=!sat}
+function toggleFields(){let legacySaturday=dateParts($('date').value).day===6&&!isNewSchedule($('date').value);$('weekdayFields').hidden=legacySaturday;$('saturdayFields').hidden=!legacySaturday}
 function resetForm(){editing=null;$('pointForm').reset();setDateDefaults();toggleFields();$('formTitle').textContent='Registrar ponto';$('saveBtn').textContent='Salvar ponto';$('cancelEdit').hidden=true}
 function render(){
  let month=$('month').value, visible=records.filter(r=>$('filter').value==='all'||r.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -122,7 +124,7 @@ function render(){
 $('date').addEventListener('change',toggleFields);
 $('pointForm').addEventListener('submit',e=>{
  e.preventDefault();let date=$('date').value;if(!date)return;
- let sat=dateParts(date).day===6;
+ let sat=dateParts(date).day===6&&!isNewSchedule(date);
  let r={date,obs:$('obs').value.trim()};
  if(sat){r.satIn=$('satIn').value;r.satOut=$('satOut').value;if(!r.satIn||!r.satOut||mins(r.satOut)<mins(r.satIn)){alert('Informe entrada e saída válidas.');return}}
  else {r.in1=$('in1').value;r.out1=$('out1').value;r.in2=$('in2').value;r.out2=$('out2').value;
